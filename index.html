@@ -22,7 +22,7 @@ button{cursor:pointer}button[aria-pressed="true"],.go{background:var(--go);borde
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
 .map{height:520px;isolation:isolate}
-.tag{width:max-content;transform:translate(-50%,-50%);background:var(--card);color:var(--ink);padding:5px 10px;border-radius:8px}.tag[data-on="true"]{outline:3px solid var(--c)}
+.tag{display:flex;gap:8px;align-items:center;width:max-content;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:5px 14px 5px 6px;font-size:13px;line-height:1.25;box-shadow:0 3px 10px #0004}.tag[data-on="true"]{outline:3px solid var(--c)}.ic{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--c)}
 .pin,.price{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
 .pin{border-left:8px solid var(--c);text-align:left;line-height:1.25;font-size:13px;box-shadow:0 3px 8px #0003}
 .pin[aria-pressed="true"]{background:var(--card);color:var(--ink);outline:3px solid var(--c)}
@@ -43,7 +43,7 @@ td{padding:3px 0}td+td{text-align:right}table{width:100%;border-collapse:collaps
 <div class="split">
 <div>
 <div class="scroll"><div class="map" id="map"></div></div>
-<small>จุดสี = ที่เที่ยวตามประเภท กดเพื่อดูชื่อ ป้ายสีเทา = ย่านที่พัก ตำแหน่งเป็นค่าโดยประมาณ</small>
+<small>จุดสี = ที่เที่ยวตามประเภท กดเพื่อดูชื่อ กรอบสี = แนวของย่าน กดเพื่อเลือกเป็นย่านที่พัก ตำแหน่งเป็นค่าโดยประมาณ</small>
 </div>
 <aside class="card" id="side"></aside>
 </div>
@@ -67,18 +67,23 @@ td{padding:3px 0}td+td{text-align:right}table{width:100%;border-collapse:collaps
 const $=id=>document.getElementById(id);
 const fmt=n=>'฿'+Math.round(n).toLocaleString('en-US');
 const zones=[
-{id:'momochi',n:'Momochi',c:'#2878b5',t:'ริมทะเล',lat:33.593,lon:130.353,dx:25,dy:45,p:3200,d:'Fukuoka Tower ชายหาด และ teamLab Forest'},
-{id:'ohori',n:'Ohori · ปราสาท',c:'#2e8b57',t:'สวนและเดินเล่น',lat:33.586,lon:130.380,dx:-20,dy:55,p:2700,d:'สวน Ohori และซากปราสาทฟุกุโอกะ'},
-{id:'tenjin',n:'Tenjin · Daimyo',c:'#8a63c9',t:'ช้อปปิ้งและคาเฟ่',lat:33.590,lon:130.398,dx:-20,dy:80,p:3000,d:'ห้าง ร้านเล็กในซอย และคาเฟ่'},
-{id:'nakasu',n:'Nakasu',c:'#c43d55',t:'กินดื่มกลางคืน',lat:33.593,lon:130.406,dx:-30,dy:-90,p:2600,d:'ยาไตริมแม่น้ำและย่านกลางคืน'},
-{id:'gion',n:'Gion',c:'#b97a12',t:'วัดและเมืองเก่า',lat:33.595,lon:130.413,dx:70,dy:-45,p:2500,d:'ศาลเจ้า Kushida และวัด Tochoji'},
-{id:'hakata',n:'Hakata',c:'#c2571a',t:'เดินทางสะดวก',lat:33.590,lon:130.421,dx:55,dy:55,p:2800,d:'ใกล้สนามบินและชินคันเซ็น'}];
+{id:'momochi',n:'Momochi',k:'fun',lat:33.5940,lon:130.3530,g:[3,2],o:[0,45],p:3200,d:'Fukuoka Tower ชายหาด และ teamLab Forest'},
+{id:'ohori',n:'Ohori · Maizuru',k:'nature',lat:33.5858,lon:130.3800,g:[4,2],o:[0,-55],p:2700,d:'สวน Ohori และซากปราสาทฟุกุโอกะ'},
+{id:'daimyo',n:'Daimyo · Imaizumi',k:'cafe',lat:33.5875,lon:130.3940,g:[2,2],o:[-100,0],p:3000,d:'คาเฟ่และร้านเล็กในซอย เดินเที่ยวเพลิน'},
+{id:'yakuin',n:'Yakuin',k:'cafe',lat:33.5825,lon:130.4010,g:[3,2],o:[60,30],p:2600,d:'ย่านคาเฟ่และร้านกาแฟ บรรยากาศสงบกว่าเทนจิน'},
+{id:'tenjin',n:'Tenjin',k:'shop',lat:33.5912,lon:130.4000,g:[2,3],o:[-60,-60],p:3000,d:'ห้างและถนนช้อปปิ้งใต้ดิน'},
+{id:'nakasu',n:'Nakasu',k:'food',lat:33.5925,lon:130.4064,g:[1,3],o:[10,-90],p:2600,d:'ยาไตริมแม่น้ำและย่านกลางคืน'},
+{id:'gion',n:'Gion · Old Town',k:'culture',lat:33.5948,lon:130.4128,g:[2,2],o:[60,-45],p:2500,d:'ศาลเจ้า Kushida และวัด Tochoji'},
+{id:'hakata',n:'Hakata',k:'shop',lat:33.5898,lon:130.4205,g:[2,2],o:[0,55],p:2800,d:'ใกล้สนามบินและชินคันเซ็น มีห้างที่สถานี'}];
 const line=[[33.584,130.359],[33.587,130.379],[33.589,130.390],[33.591,130.399],[33.595,130.406],[33.595,130.414],[33.590,130.421],[33.597,130.448]];
 let sel='hakata',extra=false;
 const rates=Object.fromEntries(zones.map(z=>[z.id,z.p]));
 
-const cats={nature:['ธรรมชาติ','#2e8b57'],shop:['ช้อปปิ้ง','#8a3fc9'],culture:['วัดและประวัติศาสตร์','#d18b00'],food:['ของกิน','#d63a3a'],fun:['วิวและกิจกรรม','#1677c5']};
+const cats={shop:['ช้อปปิ้ง','#7a4fd0','🛍️'],cafe:['คาเฟ่','#0f8a6c','☕'],food:['กินดื่ม','#c43d55','🍸'],culture:['วัดและประวัติศาสตร์','#c48a0a','⛩️'],nature:['ธรรมชาติ','#5c9a2a','🌳'],fun:['วิวและกิจกรรม','#1677c5','🎡']};
+const popular=['สวน Ohori','Fukuoka Tower','ศาลเจ้า Kushida','Dazaifu Tenmangu','Canal City Hakata','ยาไต Nakasu','teamLab Forest (BOSS E・ZO)','Marine World Uminonakamichi','เกาะ Nokonoshima','Itoshima Futamigaura','วัด Nanzoin','ล่องเรือ Yanagawa'];
 const spots=[
+['fun','Marine World Uminonakamichi',33.6613,130.3637],['nature','เกาะ Nokonoshima',33.6360,130.3060],['nature','Itoshima Futamigaura',33.6397,130.1980],['culture','วัด Nanzoin',33.6194,130.5737],['culture','ล่องเรือ Yanagawa',33.1630,130.4060],['culture','ศาลเจ้า Sumiyoshi',33.5857,130.4137],['culture','Hakata Machiya Folk Museum',33.5927,130.4112],['culture','Fukuoka City Museum',33.5895,130.3514],
+['cafe','REC COFFEE Yakuin',33.5822,130.4016],['cafe','ย่านคาเฟ่ Imaizumi',33.5862,130.3975],['cafe','ย่านคาเฟ่ Daimyo',33.5874,130.3928],
 ['nature','สวน Ohori',33.5860,130.3764],['nature','สวน Maizuru',33.5862,130.3835],['nature','สวน Nishi',33.5963,130.3762],['nature','หาด Momochi',33.5955,130.3515],['nature','Uminonakamichi Seaside Park',33.6627,130.3640],
 ['shop','Canal City Hakata',33.5898,130.4110],['shop','Tenjin Underground Mall',33.5900,130.3992],['shop','Daimyo',33.5880,130.3945],['shop','JR Hakata City',33.5898,130.4207],['shop','LaLaport Fukuoka',33.5650,130.4390],
 ['culture','ศาลเจ้า Kushida',33.5930,130.4106],['culture','วัด Tochoji',33.5951,130.4143],['culture','ซากปราสาทฟุกุโอกะ',33.5845,130.3830],['culture','Dazaifu Tenmangu',33.5215,130.5349],
@@ -87,22 +92,25 @@ const spots=[
 let map,layer,cat='all',fitted='all';
 function drawMap(){
  if(!map){
-  map=L.map('map').setView([33.591,130.395],13);
+  map=L.map('map').setView([33.590,130.402],14);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   layer=L.layerGroup().addTo(map);
   map.on('popupopen',e=>{const b=e.popup.getElement().querySelector('[data-add]');if(b)b.onclick=()=>addSpot(b.dataset.add)});
  }
  layer.clearLayers();
- zones.forEach(z=>{
-  L.circle([z.lat,z.lon],{radius:300,color:'#667',weight:1,fillOpacity:.08}).addTo(layer);
-  const html=`<div class="pin tag" style="--c:#667" data-on="${z.id==sel}"><b>${z.n}</b><br>${$('prices').checked?'พัก ≈ '+fmt(rates[z.id]):z.t}</div>`;
-  L.marker([z.lat,z.lon],{icon:L.divIcon({html,className:'',iconSize:[0,0]}),title:z.n,zIndexOffset:z.id==sel?1000:0}).on('click',()=>{sel=z.id;render()}).addTo(layer);
+ const near=zones.filter(z=>cat=='all'||z.k==cat);
+ near.forEach(z=>{
+  const[t,c,ic]=cats[z.k],[w,h]=z.g,dy=.0022,dx=.0027;
+  for(let i=0;i<w;i++)for(let j=0;j<h;j++){const a=z.lat+(j-h/2)*dy,b=z.lon+(i-w/2)*dx;
+   L.rectangle([[a,b],[a+dy,b+dx]],{color:c,weight:z.id==sel?2.5:1,fillOpacity:z.id==sel?.4:.25}).on('click',()=>{sel=z.id;render()}).addTo(layer)}
+  const html=`<div class="tag" style="--c:${c};transform:translate(calc(-50% + ${z.o[0]}px),calc(-50% + ${z.o[1]}px))" data-on="${z.id==sel}"><span class="ic">${ic}</span><span><b>${z.n}</b><br>${t}${$('prices').checked?' · ≈ '+fmt(rates[z.id]):''}</span></div>`;
+  L.marker([z.lat,z.lon],{icon:L.divIcon({html,className:'',iconSize:[0,0]}),title:z.n,zIndexOffset:z.id==sel?1000:500}).on('click',()=>{sel=z.id;render()}).addTo(layer);
  });
- const shown=spots.filter(p=>cat=='all'||p[0]==cat);
+ const shown=spots.filter(p=>cat=='all'||(cat=='top'?popular.includes(p[1]):p[0]==cat));
  shown.forEach(([k,name,lat,lon])=>{
   L.circleMarker([lat,lon],{radius:9,color:'#fff',weight:2,fillColor:cats[k][1],fillOpacity:1}).bindTooltip(name).bindPopup(`<b>${name}</b><br>${cats[k][0]}<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/${encodeURIComponent(name+' Fukuoka')}">ดูใน Google Maps</a><br><button data-add="${name}">＋ เพิ่มเข้าแพลน</button>`).addTo(layer);
  });
- if(cat!=fitted){fitted=cat;map.fitBounds(shown.map(p=>[p[2],p[3]]),{padding:[40,40],maxZoom:14})}
+ if(cat!=fitted){fitted=cat;if(cat=='all')map.setView([33.590,130.402],14);else map.fitBounds([...shown.map(p=>[p[2],p[3]]),...near.map(z=>[z.lat,z.lon])],{padding:[60,60],maxZoom:14})}
  if($('metro').checked)L.polyline(line,{color:'#e8761e',weight:4}).addTo(layer);
 }
 let day=1,trip={};
@@ -163,7 +171,7 @@ function drawBudget(){
  $('cards').querySelectorAll('button').forEach(b=>b.onclick=()=>{extra=b.dataset.i=='1';render()});
 }
 function render(){
- $('filters').innerHTML=[['all',['ทั้งหมด','#667']],...Object.entries(cats)].map(([id,[t,c]])=>`<button data-t="${id}" aria-pressed="${cat==id}"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};margin-right:6px"></span>${t}</button>`).join('');
+ $('filters').innerHTML=[['all',['ทั้งหมด','#667']],['top',['⭐ ยอดนิยม','#e0a100']],...Object.entries(cats)].map(([id,[t,c]])=>`<button data-t="${id}" aria-pressed="${cat==id}"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};margin-right:6px"></span>${t}</button>`).join('');
  $('filters').querySelectorAll('button').forEach(b=>b.onclick=()=>{cat=b.dataset.t;render()});
  drawMap();drawSide();drawBudget();drawPlan();
  try{localStorage.setItem('fuk',JSON.stringify({sel,extra,rates,f:Object.fromEntries(['date','nights','flight','daily','other','fx'].map(i=>[i,$(i).value]))}))}catch(e){}
