@@ -19,8 +19,7 @@ button{cursor:pointer}button[aria-pressed="true"],.go{background:var(--go);borde
 .split{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
-.map{position:relative;min-width:720px;aspect-ratio:10/6}
-.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map{height:520px}
 .pin,.price{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
 .pin{border-left:8px solid var(--c);text-align:left;line-height:1.25;font-size:13px;box-shadow:0 3px 8px #0003}
 .pin[aria-pressed="true"]{background:var(--card);color:var(--ink);outline:3px solid var(--c)}
@@ -41,7 +40,7 @@ td{padding:3px 0}td+td{text-align:right}table{width:100%;border-collapse:collaps
 <div class="split">
 <div>
 <div class="scroll"><div class="map" id="map"></div></div>
-<small>แผนผังอย่างง่าย ตำแหน่งโดยประมาณ ใช้นำทางไม่ได้ เลื่อนซ้ายขวาได้บนมือถือ</small>
+<small>ตำแหน่งย่านและเส้นรถไฟใต้ดินเป็นค่าโดยประมาณ</small>
 </div>
 <aside class="card" id="side"></aside>
 </div>
@@ -68,26 +67,29 @@ const zones=[
 {id:'gion',n:'Gion',c:'#b97a12',t:'วัดและเมืองเก่า',lat:33.595,lon:130.413,dx:70,dy:-45,p:2500,d:'ศาลเจ้า Kushida และวัด Tochoji'},
 {id:'hakata',n:'Hakata',c:'#c2571a',t:'เดินทางสะดวก',lat:33.590,lon:130.421,dx:55,dy:55,p:2800,d:'ใกล้สนามบินและชินคันเซ็น'}];
 const line=[[33.584,130.359],[33.587,130.379],[33.589,130.390],[33.591,130.399],[33.595,130.406],[33.595,130.414],[33.590,130.421],[33.597,130.448]];
-const xy=(lat,lon)=>[(lon-130.34)/.115*1000,(33.615-lat)/.045*600];
 let sel='hakata',type='all',extra=false;
 const rates=Object.fromEntries(zones.map(z=>[z.id,z.p]));
 
+const API_KEY='ใส่_API_KEY_ของคุณ';
+let map,Marker,items=[];
+function add(o){items.push(o);return o}
+function pin(lat,lng,el,dy){return add(new Marker({map,position:{lat,lng},content:el,gmpClickable:true,zIndex:dy}))}
 function drawMap(){
- let s='<svg viewBox="0 0 1000 600" aria-hidden="true"><path fill="var(--sea)" d="M0 0H1000V60L700 70L520 130L360 150L260 210L0 230Z"/><path fill="none" stroke="var(--sea)" stroke-width="12" d="M535 125L575 300L630 420L640 600"/>';
- for(let x=40;x<1000;x+=80)s+=`<path stroke="var(--road)" d="M${x} 250L${x+40} 600"/>`;
- for(let y=300;y<600;y+=70)s+=`<path stroke="var(--road)" d="M0 ${y}L1000 ${y-30}"/>`;
- const shown=zones.filter(z=>type=='all'||z.id==type);
- shown.forEach(z=>{const[x,y]=xy(z.lat,z.lon);s+=`<rect x="${x-32}" y="${y-32}" width="64" height="64" fill="${z.c}" opacity=".35" stroke="${z.c}"/>`});
- if($('metro').checked){s+=`<polyline fill="none" stroke="#e8761e" stroke-width="4" points="${line.map(p=>xy(...p)).join(' ')}"/>`;
-  line.forEach(p=>{const[x,y]=xy(...p);s+=`<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#e8761e" stroke-width="3"/>`})}
- const[ax,ay]=xy(33.597,130.448);
- s+=`<text x="${ax-30}" y="${ay-18}" fill="var(--ink)" font-size="16">สนามบิน</text><text x="60" y="70" fill="var(--mute)" font-size="18">อ่าวฮากาตะ</text></svg>`;
- shown.forEach(z=>{let[x,y]=xy(z.lat,z.lon);x+=z.dx;y+=z.dy;
-  const at=`left:${x/10}%;top:${y/6}%`;
-  s+=`<button class="pin" data-z="${z.id}" aria-pressed="${z.id==sel}" style="${at};--c:${z.c}"><b>${z.n}</b><br>${z.t}</button>`;
-  if($('prices').checked)s+=`<span class="price" style="left:${x/10}%;top:${(y+36)/6}%">พัก ≈ ${fmt(rates[z.id])}</span>`});
- $('map').innerHTML=s;
- $('map').querySelectorAll('.pin').forEach(b=>b.onclick=()=>{sel=b.dataset.z;render()});
+ if(!map)return;
+ items.forEach(o=>o.setMap?o.setMap(null):o.map=null);items=[];
+ zones.filter(z=>type=='all'||z.id==type).forEach(z=>{
+  add(new google.maps.Circle({map,center:{lat:z.lat,lng:z.lon},radius:300,strokeColor:z.c,strokeWeight:1,fillColor:z.c,fillOpacity:.3}));
+  const el=document.createElement('div');
+  el.innerHTML=`<button class="pin" style="position:static;transform:none;display:block;--c:${z.c}" aria-pressed="${z.id==sel}"><b>${z.n}</b><br>${$('prices').checked?'พัก ≈ '+fmt(rates[z.id]):z.t}</button>`;
+  pin(z.lat,z.lon,el,z.id==sel?10:1).addListener('click',()=>{sel=z.id;render()});
+ });
+ if($('metro').checked)add(new google.maps.Polyline({map,path:line.map(([lat,lng])=>({lat,lng})),strokeColor:'#e8761e',strokeWeight:4}));
+}
+async function initMap(){
+ const{Map}=await google.maps.importLibrary('maps');
+ Marker=(await google.maps.importLibrary('marker')).AdvancedMarkerElement;
+ map=new Map($('map'),{center:{lat:33.591,lng:130.395},zoom:13,mapId:'DEMO_MAP_ID'});
+ drawMap();
 }
 function drawSide(){
  const z=zones.find(z=>z.id==sel),q=encodeURIComponent(z.n.split(' ')[0]+' Fukuoka hotel');
@@ -119,6 +121,9 @@ function render(){
 try{const s=JSON.parse(localStorage.getItem('fuk'));if(s){sel=s.sel;extra=s.extra;Object.assign(rates,s.rates);for(const i in s.f)$(i).value=s.f[i]}}catch(e){}
 document.querySelectorAll('input').forEach(i=>i.onchange=render);
 render();
+const g=document.createElement('script');
+g.src=`https://maps.googleapis.com/maps/api/js?key=${API_KEY}&loading=async&callback=initMap&language=th`;
+document.body.appendChild(g);
 </script>
 </body>
 </html>
