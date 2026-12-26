@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>แพลนเที่ยวฟุกุโอกะ</title>
+<meta name="claude:search" content="ตัววางแผนเที่ยวฟุกุโอกะสำหรับ 2 คน มีแผนผังย่านแบ่งสี ราคาที่พักโดยประมาณ ลิงก์ค้นรีวิว และตารางงบทั้งทริป Fukuoka trip budget planner.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#f7f9f8;--card:#fff;--ink:#17242b;--mute:#62737b;--line:#d8e0e2;--sea:#bfe3ee;--road:#c3ccd4;--go:#1f5143}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#11191d;--card:#1a252a;--ink:#e8eff1;--mute:#9db0b8;--line:#33434a;--sea:#1d4553;--road:#465761;--go:#2f7a64}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#11191d;--card:#1a252a;--ink:#e8eff1;--mute:#9db0b8;--line:#33434a;--sea:#1d4553;--road:#465761;--go:#2f7a64}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans Thai",sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}
+h1{font-size:28px;margin:4px 0}h2{font-size:20px;margin:28px 0 10px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px}
+button{cursor:pointer}button[aria-pressed="true"],.go{background:var(--go);border-color:var(--go);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px}
+@media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+.map{position:relative;min-width:720px;aspect-ratio:10/6}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.pin,.price{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
+.pin{border-left:8px solid var(--c);text-align:left;line-height:1.25;font-size:13px;box-shadow:0 3px 8px #0003}
+.pin[aria-pressed="true"]{background:var(--card);color:var(--ink);outline:3px solid var(--c)}
+.price{background:var(--go);color:#fff;font-size:12px;padding:1px 7px;border-radius:5px;pointer-events:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.big{font-size:30px;font-weight:700}small{color:var(--mute);display:block}
+a{color:inherit}label{font-size:13px}label input{display:block;width:130px}
+td{padding:3px 0}td+td{text-align:right}table{width:100%;border-collapse:collapse}
+</style>
+</head>
+<body>
+<main>
+<h1>แพลนเที่ยวฟุกุโอกะ 2 คน</h1>
+<small>ราคาที่มี ≈ เป็นตัวเลขสมมติ แก้เป็นราคาจริงได้</small>
+<div class="row" id="filters"></div>
+<div class="row"><label><input type="checkbox" id="metro" checked style="display:inline;width:auto"> รถไฟใต้ดิน</label><label><input type="checkbox" id="prices" checked style="display:inline;width:auto"> ราคาที่พัก</label></div>
+<div class="split">
+<div>
+<div class="scroll"><div class="map" id="map"></div></div>
+<small>แผนผังอย่างง่าย ตำแหน่งโดยประมาณ ใช้นำทางไม่ได้ เลื่อนซ้ายขวาได้บนมือถือ</small>
+</div>
+<aside class="card" id="side"></aside>
+</div>
+<h2>งบทั้งทริป</h2>
+<div class="row">
+<label>วันออกเดินทาง<input type="date" id="date" value="2027-01-05"></label>
+<label>จำนวนคืน<input type="number" id="nights" value="4" min="1"></label>
+<label>ตั๋วบิน 2 คน ≈<input type="number" id="flight" value="30000"></label>
+<label>กิน+เดินทาง/วัน ≈<input type="number" id="daily" value="3000"></label>
+<label>อื่น ๆ ≈<input type="number" id="other" value="4000"></label>
+<label>1 เยน = บาท ≈<input type="number" id="fx" value="0.21" step="0.005"></label>
+</div>
+<p id="note"></p>
+<div class="cards" id="cards"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>'฿'+Math.round(n).toLocaleString('en-US');
+const zones=[
+{id:'momochi',n:'Momochi',c:'#2878b5',t:'ริมทะเล',lat:33.593,lon:130.353,dx:25,dy:45,p:3200,d:'Fukuoka Tower ชายหาด และ teamLab Forest'},
+{id:'ohori',n:'Ohori · ปราสาท',c:'#2e8b57',t:'สวนและเดินเล่น',lat:33.586,lon:130.380,dx:-20,dy:55,p:2700,d:'สวน Ohori และซากปราสาทฟุกุโอกะ'},
+{id:'tenjin',n:'Tenjin · Daimyo',c:'#8a63c9',t:'ช้อปปิ้งและคาเฟ่',lat:33.590,lon:130.398,dx:-20,dy:80,p:3000,d:'ห้าง ร้านเล็กในซอย และคาเฟ่'},
+{id:'nakasu',n:'Nakasu',c:'#c43d55',t:'กินดื่มกลางคืน',lat:33.593,lon:130.406,dx:-30,dy:-90,p:2600,d:'ยาไตริมแม่น้ำและย่านกลางคืน'},
+{id:'gion',n:'Gion',c:'#b97a12',t:'วัดและเมืองเก่า',lat:33.595,lon:130.413,dx:70,dy:-45,p:2500,d:'ศาลเจ้า Kushida และวัด Tochoji'},
+{id:'hakata',n:'Hakata',c:'#c2571a',t:'เดินทางสะดวก',lat:33.590,lon:130.421,dx:55,dy:55,p:2800,d:'ใกล้สนามบินและชินคันเซ็น'}];
+const line=[[33.584,130.359],[33.587,130.379],[33.589,130.390],[33.591,130.399],[33.595,130.406],[33.595,130.414],[33.590,130.421],[33.597,130.448]];
+const xy=(lat,lon)=>[(lon-130.34)/.115*1000,(33.615-lat)/.045*600];
+let sel='hakata',type='all',extra=false;
+const rates=Object.fromEntries(zones.map(z=>[z.id,z.p]));
+
+function drawMap(){
+ let s='<svg viewBox="0 0 1000 600" aria-hidden="true"><path fill="var(--sea)" d="M0 0H1000V60L700 70L520 130L360 150L260 210L0 230Z"/><path fill="none" stroke="var(--sea)" stroke-width="12" d="M535 125L575 300L630 420L640 600"/>';
+ for(let x=40;x<1000;x+=80)s+=`<path stroke="var(--road)" d="M${x} 250L${x+40} 600"/>`;
+ for(let y=300;y<600;y+=70)s+=`<path stroke="var(--road)" d="M0 ${y}L1000 ${y-30}"/>`;
+ const shown=zones.filter(z=>type=='all'||z.id==type);
+ shown.forEach(z=>{const[x,y]=xy(z.lat,z.lon);s+=`<rect x="${x-32}" y="${y-32}" width="64" height="64" fill="${z.c}" opacity=".35" stroke="${z.c}"/>`});
+ if($('metro').checked){s+=`<polyline fill="none" stroke="#e8761e" stroke-width="4" points="${line.map(p=>xy(...p)).join(' ')}"/>`;
+  line.forEach(p=>{const[x,y]=xy(...p);s+=`<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#e8761e" stroke-width="3"/>`})}
+ const[ax,ay]=xy(33.597,130.448);
+ s+=`<text x="${ax-30}" y="${ay-18}" fill="var(--ink)" font-size="16">สนามบิน</text><text x="60" y="70" fill="var(--mute)" font-size="18">อ่าวฮากาตะ</text></svg>`;
+ shown.forEach(z=>{let[x,y]=xy(z.lat,z.lon);x+=z.dx;y+=z.dy;
+  const at=`left:${x/10}%;top:${y/6}%`;
+  s+=`<button class="pin" data-z="${z.id}" aria-pressed="${z.id==sel}" style="${at};--c:${z.c}"><b>${z.n}</b><br>${z.t}</button>`;
+  if($('prices').checked)s+=`<span class="price" style="left:${x/10}%;top:${(y+36)/6}%">พัก ≈ ${fmt(rates[z.id])}</span>`});
+ $('map').innerHTML=s;
+ $('map').querySelectorAll('.pin').forEach(b=>b.onclick=()=>{sel=b.dataset.z;render()});
+}
+function drawSide(){
+ const z=zones.find(z=>z.id==sel),q=encodeURIComponent(z.n.split(' ')[0]+' Fukuoka hotel');
+ $('side').innerHTML=`<h2 style="margin:0">${z.n}</h2><p>${z.d}</p><label>ราคาที่พักต่อคืน (บาท)<input type="number" id="rate" value="${rates[sel]}"></label>
+ <p><b>ดูรีวิวที่พักย่านนี้</b></p><p><a target="_blank" rel="noopener" href="https://www.tiktok.com/search?q=${q}">ค้นคลิปใน TikTok</a></p><p><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${q}+review">ค้นรีวิวใน YouTube</a></p><p><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/${q}">ดูโรงแรมใน Google Maps</a></p>`;
+ $('rate').onchange=e=>{rates[sel]=+e.target.value||0;render()};
+}
+function drawBudget(){
+ const v=id=>+$(id).value||0,n=v('nights'),fx=v('fx'),start=new Date($('date').value+'T12:00:00');
+ const days=[...Array(n+1)].map((_,i)=>new Date(+start+i*864e5));
+ const inShow=days.filter(d=>d>=new Date('2026-10-30')&&d<=new Date('2027-01-11T23:59'));
+ const day=inShow.find(d=>d.getDay()%6)||inShow[0];
+ const castle=day?(day.getDay()%6?2300:2500):0;
+ $('note').textContent=day?'งานแสง teamLab ปราสาทฟุกุโอกะ รวมในงบแล้ว (จัดถึง 11 ม.ค. 2027)':'ช่วงวันที่เลือกไม่มีงาน teamLab ปราสาทฟุกุโอกะ จึงไม่คิดค่าบัตร';
+ const opts=[['แผนพื้นฐาน',0],['เพิ่ม teamLab Forest',2500]];
+ const base=v('flight')+rates[sel]*n+v('daily')*(n+1)+v('other')+castle*2*fx;
+ $('cards').innerHTML=opts.map(([name,yen],i)=>{const add=yen*2*fx,on=extra==!!i;
+  return `<div class="card"><b>${name}</b><div class="big">${fmt(base+add)}</div><small>${n+1} วัน ${n} คืน · พักย่าน ${zones.find(z=>z.id==sel).n}</small>
+  <table><tr><td>ตั๋วบิน</td><td>${fmt(v('flight'))}</td></tr><tr><td>ที่พัก</td><td>${fmt(rates[sel]*n)}</td></tr><tr><td>กินและเดินทาง</td><td>${fmt(v('daily')*(n+1))}</td></tr><tr><td>บัตร teamLab</td><td>${fmt(castle*2*fx+add)}</td></tr><tr><td>อื่น ๆ</td><td>${fmt(v('other'))}</td></tr></table>
+  <p><button data-i="${i}" aria-pressed="${on}">${on?'✓ เลือกแผนนี้อยู่':'เลือกแผนนี้'}</button></p>${i?'<small>ค่าบัตร Forest สมมติ ¥2,500 ต่อคน</small>':''}</div>`}).join('');
+ $('cards').querySelectorAll('button').forEach(b=>b.onclick=()=>{extra=b.dataset.i=='1';render()});
+}
+function render(){
+ $('filters').innerHTML=[['all','ทุกย่าน'],...zones.map(z=>[z.id,z.t])].map(([id,t])=>`<button data-t="${id}" aria-pressed="${type==id}">${t}</button>`).join('');
+ $('filters').querySelectorAll('button').forEach(b=>b.onclick=()=>{type=b.dataset.t;if(type!='all')sel=type;render()});
+ drawMap();drawSide();drawBudget();
+ try{localStorage.setItem('fuk',JSON.stringify({sel,extra,rates,f:Object.fromEntries(['date','nights','flight','daily','other','fx'].map(i=>[i,$(i).value]))}))}catch(e){}
+}
+try{const s=JSON.parse(localStorage.getItem('fuk'));if(s){sel=s.sel;extra=s.extra;Object.assign(rates,s.rates);for(const i in s.f)$(i).value=s.f[i]}}catch(e){}
+document.querySelectorAll('input').forEach(i=>i.onchange=render);
+render();
+</script>
+</body>
+</html>
