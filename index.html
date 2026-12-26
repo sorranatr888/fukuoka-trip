@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>แพลนเที่ยวฟุกุโอกะ</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <meta name="claude:search" content="ตัววางแผนเที่ยวฟุกุโอกะสำหรับ 2 คน มีแผนผังย่านแบ่งสี ราคาที่พักโดยประมาณ ลิงก์ค้นรีวิว และตารางงบทั้งทริป Fukuoka trip budget planner.">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#f7f9f8;--card:#fff;--ink:#17242b;--mute:#62737b;--line:#d8e0e2;--sea:#bfe3ee;--road:#c3ccd4;--go:#1f5143}
@@ -19,7 +21,8 @@ button{cursor:pointer}button[aria-pressed="true"],.go{background:var(--go);borde
 .split{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
-.map{height:520px}
+.map{height:520px;isolation:isolate}
+.tag{width:max-content;transform:translate(-50%,-50%);background:var(--card);color:var(--ink);padding:5px 10px;border-radius:8px}.tag[data-on="true"]{outline:3px solid var(--c)}
 .pin,.price{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
 .pin{border-left:8px solid var(--c);text-align:left;line-height:1.25;font-size:13px;box-shadow:0 3px 8px #0003}
 .pin[aria-pressed="true"]{background:var(--card);color:var(--ink);outline:3px solid var(--c)}
@@ -70,26 +73,20 @@ const line=[[33.584,130.359],[33.587,130.379],[33.589,130.390],[33.591,130.399],
 let sel='hakata',type='all',extra=false;
 const rates=Object.fromEntries(zones.map(z=>[z.id,z.p]));
 
-const API_KEY='ใส่_API_KEY_ของคุณ';
-let map,Marker,items=[];
-function add(o){items.push(o);return o}
-function pin(lat,lng,el,dy){return add(new Marker({map,position:{lat,lng},content:el,gmpClickable:true,zIndex:dy}))}
+let map,layer;
 function drawMap(){
- if(!map)return;
- items.forEach(o=>o.setMap?o.setMap(null):o.map=null);items=[];
+ if(!map){
+  map=L.map('map').setView([33.591,130.395],13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  layer=L.layerGroup().addTo(map);
+ }
+ layer.clearLayers();
  zones.filter(z=>type=='all'||z.id==type).forEach(z=>{
-  add(new google.maps.Circle({map,center:{lat:z.lat,lng:z.lon},radius:300,strokeColor:z.c,strokeWeight:1,fillColor:z.c,fillOpacity:.3}));
-  const el=document.createElement('div');
-  el.innerHTML=`<button class="pin" style="position:static;transform:none;display:block;--c:${z.c}" aria-pressed="${z.id==sel}"><b>${z.n}</b><br>${$('prices').checked?'พัก ≈ '+fmt(rates[z.id]):z.t}</button>`;
-  pin(z.lat,z.lon,el,z.id==sel?10:1).addListener('click',()=>{sel=z.id;render()});
+  L.circle([z.lat,z.lon],{radius:300,color:z.c,weight:1,fillOpacity:.3}).addTo(layer);
+  const html=`<div class="pin tag" style="--c:${z.c}" data-on="${z.id==sel}"><b>${z.n}</b><br>${$('prices').checked?'พัก ≈ '+fmt(rates[z.id]):z.t}</div>`;
+  L.marker([z.lat,z.lon],{icon:L.divIcon({html,className:'',iconSize:[0,0]}),title:z.n,zIndexOffset:z.id==sel?1000:0}).on('click',()=>{sel=z.id;render()}).addTo(layer);
  });
- if($('metro').checked)add(new google.maps.Polyline({map,path:line.map(([lat,lng])=>({lat,lng})),strokeColor:'#e8761e',strokeWeight:4}));
-}
-async function initMap(){
- const{Map}=await google.maps.importLibrary('maps');
- Marker=(await google.maps.importLibrary('marker')).AdvancedMarkerElement;
- map=new Map($('map'),{center:{lat:33.591,lng:130.395},zoom:13,mapId:'DEMO_MAP_ID'});
- drawMap();
+ if($('metro').checked)L.polyline(line,{color:'#e8761e',weight:4}).addTo(layer);
 }
 function drawSide(){
  const z=zones.find(z=>z.id==sel),q=encodeURIComponent(z.n.split(' ')[0]+' Fukuoka hotel');
@@ -121,9 +118,6 @@ function render(){
 try{const s=JSON.parse(localStorage.getItem('fuk'));if(s){sel=s.sel;extra=s.extra;Object.assign(rates,s.rates);for(const i in s.f)$(i).value=s.f[i]}}catch(e){}
 document.querySelectorAll('input').forEach(i=>i.onchange=render);
 render();
-const g=document.createElement('script');
-g.src=`https://maps.googleapis.com/maps/api/js?key=${API_KEY}&loading=async&callback=initMap&language=th`;
-document.body.appendChild(g);
 </script>
 </body>
 </html>
